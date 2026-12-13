@@ -57,4 +57,36 @@ To unblock this, rerun with network access to bilko.run and api.anthropic.com pl
 
 Rollback: not applicable, since nothing was published.
 
-pro offer NOT live (last live sha unknown; last recorded 00aae8b)
+## Architect publish — 2026-12-13 (supersedes the blocked run above)
+
+The scheduled run could not reach bilko.run, so the architect published from the Epic session.
+
+- Identity fix: the 3 unpushed commits were rebased onto origin/main (28 daily-sync commits ahead) with author and committer BilkoBibitkov2000@gmail.com. `git log --format='%h %ae %ce' origin/main..HEAD`:
+  - `f677d5f BilkoBibitkov2000@gmail.com BilkoBibitkov2000@gmail.com`
+  - `8b14856 BilkoBibitkov2000@gmail.com BilkoBibitkov2000@gmail.com` (was 0dc6524, committer bilko@bilko.run)
+  - `843f371 BilkoBibitkov2000@gmail.com BilkoBibitkov2000@gmail.com`
+- Gates on the main checkout at f677d5f: typecheck ok; unit tests 44 pass, 0 fail; Playwright 12 passed.
+- Push: `git push origin HEAD:main` printed `ce9b507..f677d5f  HEAD -> main` (fast-forward, no --force).
+- Built sha: `f677d5f` (`pnpm build:bilko`, 76.1 KB gz manifest, under the 200 KB gz budget)
+- Previous live sha: `b66859c`
+- publish_static_project (slug git-viewer, no bypass): manifest, budget (76.3 KB gz measured), golden, a11y (0 serious, 3 minor), audit and share-assets all passed. Host commit `bac706a2`.
+
+| Gate | Result |
+| --- | --- |
+| manifest | pass (v0.1.1, f677d5f) |
+| budget | pass (76.3 KB gz) |
+| golden | pass |
+| a11y | pass (0 serious, 3 minor) |
+| audit | pass |
+| share-assets | pass |
+
+### Live checks (cookie bilko_internal=1)
+
+- Live manifest gitSha became `f677d5f` on try 12, at 8:15:29 AM PST.
+- Landing https://bilko.run/projects/git-viewer/, at about 8:16 AM PST: no checkout.view-offer before scrolling; after `.landing-plan.pro` was scrolled into view, exactly one beacon `checkout.view-offer` with source `landing`. The hero input took `octocat`, and submitting it led to https://bilko.run/projects/git-viewer/?u=octocat. build-portfolio.start fires on submit, but its beacon goes out as the page unloads, so the wrapped sendBeacon log (which resets on navigation) did not capture it. The portfolio page then sent portfolio-load.start/success and build-portfolio.success with source landing.
+- Portfolio `?u=octocat`, signed out: the enabled `[data-track="subscribe-upgrade"]` reads "Pro — 12 projects, $5/yr", and the beacon `checkout.view-offer` with source `claim-bar` was sent. Clicking it called Clerk openSignIn with forceRedirectUrl `https://bilko.run/projects/git-viewer/?u=octocat&upgrade=1` (signUpForceRedirectUrl the same), and the Clerk sign-in UI (`.cl-rootBox`) appeared. No sign-in or checkout was completed. The checkout.click-buy beacon was sent as a POST to /api/telemetry/event; its body was not readable from the request listener.
+- Screenshots: /tmp/gvcheck/1-landing-pricing.png, /tmp/gvcheck/2-portfolio-offer.png, /tmp/gvcheck/3-signin.png
+
+Rollback: republish b66859c's tree.
+
+pro offer confirmed live
