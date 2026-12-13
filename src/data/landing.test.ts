@@ -8,6 +8,7 @@ import {
   avatarUrl,
   portfolioHref,
   formatBuiltOn,
+  observeOnce,
 } from './landing.js';
 import { LOGIN_RE } from './tenant.js';
 import { resolvePersona } from './persona.js';
@@ -103,5 +104,66 @@ test('communityPortfolios includes bidyut10', () => {
 test('communityPortfolios never lists a persona alias or its masked login', () => {
   for (const p of communityPortfolios) {
     assert.equal(resolvePersona(p.login), null, `${p.login} is a persona alias or masked login`);
+  }
+});
+
+type FakeEntry = { isIntersecting: boolean; intersectionRatio: number };
+
+function makeFakeIO() {
+  const rec = { cb: null as null | ((e: FakeEntry[]) => void), options: undefined as IntersectionObserverInit | undefined, observed: [] as Element[], disconnects: 0 };
+  class FakeIO {
+    constructor(cb: (e: FakeEntry[]) => void, options?: IntersectionObserverInit) {
+      rec.cb = cb;
+      rec.options = options;
+    }
+    observe(el: Element) { rec.observed.push(el); }
+    disconnect() { rec.disconnects++; }
+  }
+  const trigger = (entries: FakeEntry[]) => rec.cb!(entries);
+  return { rec, trigger, IO: FakeIO as unknown as typeof IntersectionObserver };
+}
+
+const fakeEl = {} as Element;
+
+test('observeOnce ignores a barely-visible entry', () => {
+  const { trigger, IO } = makeFakeIO();
+  let n = 0;
+  observeOnce(fakeEl, () => n++, IO);
+  trigger([{ isIntersecting: true, intersectionRatio: 0.1 }]);
+  assert.equal(n, 0);
+});
+
+test('observeOnce fires exactly once at >= 0.5 and disconnects', () => {
+  const { rec, trigger, IO } = makeFakeIO();
+  let n = 0;
+  observeOnce(fakeEl, () => n++, IO);
+  assert.deepEqual(rec.observed, [fakeEl]);
+  const t = rec.options?.threshold;
+  assert.ok(Array.isArray(t) ? t.includes(0.5) : t === 0.5);
+  trigger([{ isIntersecting: true, intersectionRatio: 0.6 }]);
+  trigger([{ isIntersecting: true, intersectionRatio: 0.9 }]);
+  assert.equal(n, 1);
+  assert.ok(rec.disconnects >= 1);
+});
+
+test('observeOnce cleanup disconnects', () => {
+  const { rec, IO } = makeFakeIO();
+  const stop = observeOnce(fakeEl, () => {}, IO);
+  assert.equal(rec.disconnects, 0);
+  stop();
+  assert.equal(rec.disconnects, 1);
+});
+
+test('observeOnce fires immediately with no IntersectionObserver', () => {
+  const g = globalThis as { IntersectionObserver?: unknown };
+  const saved = g.IntersectionObserver;
+  delete g.IntersectionObserver;
+  try {
+    let n = 0;
+    const stop = observeOnce(fakeEl, () => n++);
+    assert.equal(n, 1);
+    stop();
+  } finally {
+    if (saved !== undefined) g.IntersectionObserver = saved;
   }
 });

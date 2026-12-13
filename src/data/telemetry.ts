@@ -49,12 +49,19 @@ export function buildFlowEvent(
   return buildEvent(`${flow}.${step}`, { ...props, flow, step }, path, ts);
 }
 
+declare global {
+  interface Window {
+    __gvTelemetry?: TelemetryEvent[];
+  }
+}
+
 function send(ev: TelemetryEvent | null): void {
   if (!ev || typeof window === 'undefined') return;
   try {
     const url = telemetryEndpoint(window.location.hostname);
     if (!url) {
       if (import.meta.env?.DEV) console.debug('[telemetry]', ev.name, ev.props);
+      window.__gvTelemetry?.push(ev);
       return;
     }
     const body = JSON.stringify({ batch: [ev] });

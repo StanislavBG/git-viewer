@@ -60,3 +60,28 @@ export function normalizeLoginInput(raw: string): string | null {
   const login = s.split('/')[0];
   return LOGIN_RE.test(login) ? login : null;
 }
+
+export function observeOnce(
+  el: Element,
+  onVisible: () => void,
+  IO: typeof IntersectionObserver | undefined = globalThis.IntersectionObserver,
+): () => void {
+  if (!IO) {
+    onVisible();
+    return () => {};
+  }
+  let fired = false;
+  const io = new IO(
+    (entries) => {
+      if (fired) return;
+      if (entries.some((e) => e.isIntersecting && e.intersectionRatio >= 0.5)) {
+        fired = true;
+        io.disconnect();
+        onVisible();
+      }
+    },
+    { threshold: [0, 0.5] },
+  );
+  io.observe(el);
+  return () => io.disconnect();
+}

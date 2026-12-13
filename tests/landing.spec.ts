@@ -63,4 +63,29 @@ test.describe('landing', () => {
     await page.screenshot({ path: testInfo.outputPath('landing-community-mobile.png'), fullPage: true });
     expect(requests.filter((u) => /data\.json|\/api\/git-viewer/.test(u))).toEqual([]);
   });
+
+  test('view-offer fires once, only when the Pro card is in view', async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as unknown as { __gvTelemetry: unknown[] }).__gvTelemetry = [];
+    });
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto('/?landing=1');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const offers = () =>
+      page.evaluate(() =>
+        ((window as unknown as { __gvTelemetry: { name: string; props: Record<string, unknown> }[] }).__gvTelemetry)
+          .filter((e) => e.name === 'checkout.view-offer')
+          .map((e) => e.props.source),
+      );
+    await page.waitForTimeout(300);
+    expect(await offers()).toEqual([]);
+    const pro = page.locator('.landing-plan.pro');
+    await pro.scrollIntoViewIfNeeded();
+    await expect.poll(offers).toEqual(['landing']);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    await pro.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    expect(await offers()).toEqual(['landing']);
+  });
 });

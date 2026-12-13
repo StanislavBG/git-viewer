@@ -6,6 +6,7 @@ import {
   exampleLogins,
   formatBuiltOn,
   normalizeLoginInput,
+  observeOnce,
   portfolioHref,
 } from '../data/landing';
 import { checkoutProps, markBuildPending, trackFlow, trackScreen } from '../data/telemetry';
@@ -49,12 +50,18 @@ const FAQ: ReadonlyArray<readonly [string, string]> = [
 
 export function Landing() {
   const inputRef = useRef<HTMLInputElement>(null);
+  const proRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
     document.title = 'Your Git, your Résumé · git-viewer by Bilko';
     trackScreen('landing');
-    trackFlow('checkout', 'view-offer', checkoutProps('landing'));
+  }, []);
+
+  useEffect(() => {
+    const el = proRef.current;
+    if (!el) return;
+    return observeOnce(el, () => trackFlow('checkout', 'view-offer', checkoutProps('landing')));
   }, []);
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -170,7 +177,7 @@ export function Landing() {
               Start free
             </button>
           </div>
-          <div className="landing-plan pro">
+          <div className="landing-plan pro" ref={proRef}>
             <h3>Pro</h3>
             <div className="landing-price">
               $5<span>/yr</span>
