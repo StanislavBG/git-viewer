@@ -14,6 +14,31 @@ window.Clerk = {
 };
 `;
 
+type Ev = { name: string; props: Record<string, unknown> };
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __gvTelemetry: Ev[] }).__gvTelemetry = [];
+  });
+});
+
+function countEvents(page: Page, name: string, key: string, value: string): Promise<number> {
+  return page.evaluate(
+    ([n, k, v]) =>
+      ((window as unknown as { __gvTelemetry?: Ev[] }).__gvTelemetry ?? []).filter(
+        (e) => e.name === n && e.props?.[k] === v,
+      ).length,
+    [name, key, value] as const,
+  );
+}
+
+function countNamed(page: Page, name: string): Promise<number> {
+  return page.evaluate(
+    (n) => ((window as unknown as { __gvTelemetry?: Ev[] }).__gvTelemetry ?? []).filter((e) => e.name === n).length,
+    name,
+  );
+}
+
 async function setup(page: Page, opts: { signedIn: boolean; claimOk?: boolean }) {
   const data = {
     ...JSON.parse(readFileSync('public/data.json', 'utf8')),
@@ -65,7 +90,13 @@ test('signed-out free tenant sees the Pro offer and is sent to sign-in with upgr
   await expect(btn).toBeVisible();
   await expect(btn).toContainText('$5/yr');
   await expect(btn).toBeEnabled();
+  await page.waitForTimeout(1000);
+  await expect.poll(() => countEvents(page, 'checkout.view-offer', 'source', 'claim-bar')).toBe(1);
   await btn.click();
+  await expect.poll(() => countEvents(page, 'checkout.click-buy', 'source', 'claim-bar')).toBe(1);
+  await page.waitForTimeout(300);
+  expect(await countEvents(page, 'checkout.view-offer', 'source', 'claim-bar')).toBe(1);
+  expect(await countEvents(page, 'checkout.click-buy', 'source', 'claim-bar')).toBe(1);
   const signIns = await page.evaluate(() => (window as unknown as { __signIns?: { forceRedirectUrl?: string; signUpForceRedirectUrl?: string }[] }).__signIns ?? []);
   expect(signIns).toHaveLength(1);
   const url = new URL(signIns[0].forceRedirectUrl!);
@@ -91,4 +122,8 @@ test('failing claim makes no checkout request and shows the GitHub prompt', asyn
   await page.waitForTimeout(500);
   expect(new URL(page.url()).searchParams.get('upgrade')).toBeNull();
   expect(posts).toEqual({ claim: 1, checkout: 0 });
+  await expect.poll(() => countEvents(page, 'checkout.fail', 'reason', 'claim-failed')).toBe(1);
+  await page.waitForTimeout(300);
+  expect(await countEvents(page, 'checkout.fail', 'reason', 'claim-failed')).toBe(1);
+  expect(await countNamed(page, 'checkout.checkout-redirect')).toBe(0);
 });
