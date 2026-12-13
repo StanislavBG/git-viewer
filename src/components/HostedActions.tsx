@@ -9,6 +9,8 @@ import {
   githubLinkState,
   githubSignInReturnUrl,
   shouldAutoClaim,
+  autoUpgradeAction,
+  upgradeSignInReturnUrl,
   type ExternalAccount,
   parseCheckoutFlag,
   parseCheckoutResponse,
@@ -46,6 +48,7 @@ let clerkPromise: Promise<ClerkLike> | null = null;
 // useHostedActions mounts once per ClaimBar/UpgradeButton; the Stripe return is one event.
 let checkoutReturnTracked = false;
 let autoClaimStarted = false;
+let autoUpgradeStarted = false;
 
 function injectClerkScript(): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -127,6 +130,11 @@ export function useHostedActions({ autoClaim = false }: { autoClaim?: boolean } 
 
   const signIn = useCallback(() => clerk?.openSignIn(), [clerk]);
 
+  const signInToUpgrade = useCallback(() => {
+    const returnUrl = upgradeSignInReturnUrl(window.location.href);
+    clerk?.openSignIn({ forceRedirectUrl: returnUrl, signUpForceRedirectUrl: returnUrl });
+  }, [clerk]);
+
   const linkGithub = useCallback(async () => {
     if (!clerk || !tenant) return;
     trackFlow('claim', 'link-github');
@@ -190,17 +198,6 @@ export function useHostedActions({ autoClaim = false }: { autoClaim?: boolean } 
     return claimed;
   }, [clerk, tenant]);
 
-  useEffect(() => {
-    if (!autoClaim || autoClaimStarted || !clerk || !tenant || !signedIn || !clerk.user) return;
-    if (!shouldAutoClaim(window.location.search)) return;
-    autoClaimStarted = true;
-    void claim().finally(() => {
-      const u = new URL(window.location.href);
-      u.searchParams.delete('claim');
-      window.history.replaceState(window.history.state, '', u.toString());
-    });
-  }, [autoClaim, clerk, tenant, signedIn, claim]);
-
   const upgrade = useCallback(async (source: string) => {
     if (!clerk) return;
     const props = checkoutProps(source);
@@ -237,6 +234,27 @@ export function useHostedActions({ autoClaim = false }: { autoClaim?: boolean } 
     }
   }, [clerk, claim]);
 
+  useEffect(() => {
+    if (!autoClaim || !clerk || !clerk.user) return;
+    if (autoUpgradeAction({ signedIn, tier: tenant?.tier, search: window.location.search, started: autoUpgradeStarted }) !== 'upgrade') return;
+    autoUpgradeStarted = true;
+    const u = new URL(window.location.href);
+    u.searchParams.delete('upgrade');
+    window.history.replaceState(window.history.state, '', u.toString());
+    void upgrade('claim-bar');
+  }, [autoClaim, clerk, tenant, signedIn, upgrade]);
+
+  useEffect(() => {
+    if (!autoClaim || autoClaimStarted || autoUpgradeStarted || !clerk || !tenant || !signedIn || !clerk.user) return;
+    if (!shouldAutoClaim(window.location.search)) return;
+    autoClaimStarted = true;
+    void claim().finally(() => {
+      const u = new URL(window.location.href);
+      u.searchParams.delete('claim');
+      window.history.replaceState(window.history.state, '', u.toString());
+    });
+  }, [autoClaim, clerk, tenant, signedIn, claim]);
+
   const manageBilling = useCallback(async (): Promise<void> => {
     if (!clerk) return;
     trackFlow('billing-portal', 'start', { product: PRODUCT });
@@ -272,14 +290,14 @@ export function useHostedActions({ autoClaim = false }: { autoClaim?: boolean } 
     }
   }, [clerk]);
 
-  return { tenant, ready: !!clerk, signedIn, busy, msg, githubPrompt, signIn, linkGithub, claim, upgrade, manageBilling };
+  return { tenant, ready: !!clerk, signedIn, busy, msg, githubPrompt, signIn, signInToUpgrade, linkGithub, claim, upgrade, manageBilling };
 }
 
 export function ClaimBar() {
   const h = useHostedActions({ autoClaim: true });
   const { projects } = useGitData();
   const [picking, setPicking] = useState(false);
-  const offerShown = h.signedIn && h.tenant?.tier === 'free';
+  const offerShown = h.tenant?.tier === 'free';
   useEffect(() => {
     if (offerShown) trackFlow('checkout', 'view-offer', checkoutProps('claim-bar'));
   }, [offerShown]);
@@ -304,7 +322,21 @@ export function ClaimBar() {
       </a>
       <span data-track-redact>Hosted portfolio · {h.tenant.login} · {h.tenant.tier}</span>
       {!h.signedIn ? (
-        <button data-track="subscribe-sign-in" disabled={!h.ready} onClick={h.signIn}>Sign in</button>
+        <>
+          <button data-track="subscribe-sign-in" disabled={!h.ready} onClick={h.signIn}>Sign in</button>
+          {h.tenant.tier === 'free' && (
+            <button
+              data-track="subscribe-upgrade"
+              disabled={!h.ready}
+              onClick={() => {
+                trackFlow('checkout', 'click-buy', checkoutProps('claim-bar'));
+                h.signInToUpgrade();
+              }}
+            >
+              Pro — 12 projects, $5/yr
+            </button>
+          )}
+        </>
       ) : (
         <>
           <button data-track="subscribe-claim" disabled={h.busy} onClick={() => void h.claim()}>Claim this portfolio</button>
@@ -369,7 +401,7 @@ export function UpgradeButton() {
       disabled={h.busy || !h.ready}
       onClick={() => {
         trackFlow('checkout', 'click-buy', checkoutProps('projects-tab'));
-        void (h.signedIn ? h.upgrade('projects-tab') : h.signIn());
+        void (h.signedIn ? h.upgrade('projects-tab') : h.signInToUpgrade());
       }}
     >
       {h.signedIn ? 'Unlock all projects — $5/yr' : 'Sign in to unlock all projects — $5/yr'}

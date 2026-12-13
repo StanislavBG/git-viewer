@@ -14,6 +14,9 @@ import {
   githubLinkState,
   githubSignInReturnUrl,
   shouldAutoClaim,
+  upgradeSignInReturnUrl,
+  shouldAutoUpgrade,
+  autoUpgradeAction,
   type ClaimResult,
 } from './claim.js';
 
@@ -171,4 +174,27 @@ test('githubLinkState distinguishes linked, other-account and none', () => {
   assert.equal(githubLinkState([], 'octo'), 'none');
   assert.equal(githubLinkState(undefined, 'octo'), 'none');
   assert.equal(githubLinkState(null, 'octo'), 'none');
+});
+
+test('upgradeSignInReturnUrl keeps u, drops checkout, sets upgrade=1', () => {
+  const out = new URL(upgradeSignInReturnUrl('https://bilko.run/p/?u=octocat&checkout=cancel'));
+  assert.equal(out.searchParams.get('u'), 'octocat');
+  assert.equal(out.searchParams.get('checkout'), null);
+  assert.equal(out.searchParams.get('upgrade'), '1');
+});
+
+test('shouldAutoUpgrade is true only when upgrade=1', () => {
+  assert.equal(shouldAutoUpgrade('?upgrade=1'), true);
+  assert.equal(shouldAutoUpgrade('?upgrade=0'), false);
+  assert.equal(shouldAutoUpgrade(''), false);
+  assert.equal(shouldAutoUpgrade('?claim=1'), false);
+});
+
+test('autoUpgradeAction upgrades only signed-in free tenants with the flag, once', () => {
+  const base = { signedIn: true, tier: 'free', search: '?u=octocat&upgrade=1', started: false };
+  assert.equal(autoUpgradeAction(base), 'upgrade');
+  assert.equal(autoUpgradeAction({ ...base, signedIn: false }), 'none');
+  assert.equal(autoUpgradeAction({ ...base, tier: 'paid' }), 'none');
+  assert.equal(autoUpgradeAction({ ...base, search: '?u=octocat' }), 'none');
+  assert.equal(autoUpgradeAction({ ...base, started: true }), 'none');
 });

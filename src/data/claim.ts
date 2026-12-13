@@ -97,6 +97,26 @@ export function shouldAutoClaim(search: string): boolean {
   return new URLSearchParams(search).get('claim') === '1';
 }
 
+export function upgradeSignInReturnUrl(href: string): string {
+  const u = new URL(href);
+  u.searchParams.delete('checkout');
+  u.searchParams.set('upgrade', '1');
+  return u.toString();
+}
+
+export function shouldAutoUpgrade(search: string): boolean {
+  return new URLSearchParams(search).get('upgrade') === '1';
+}
+
+export function autoUpgradeAction(o: {
+  signedIn: boolean;
+  tier: string | undefined;
+  search: string;
+  started: boolean;
+}): 'upgrade' | 'none' {
+  return o.signedIn && o.tier === 'free' && shouldAutoUpgrade(o.search) && !o.started ? 'upgrade' : 'none';
+}
+
 export function parseCheckoutFlag(search: string): 'success' | 'cancel' | null {
   const v = new URLSearchParams(search).get('checkout');
   return v === 'success' || v === 'cancel' ? v : null;
