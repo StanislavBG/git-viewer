@@ -1,10 +1,10 @@
 # Pro offer publish — 2026-12-13
 
-**Status: NOT PUBLISHED.** The run could not reach the publish path or bilko.run from its sandbox.
+**Status: PUBLISHED — f677d5f live at 8:15:29 AM PST 2026-12-13.** See the Architect publish section below. The sections that follow up to it record the first, blocked run, kept for history.
 
 Changes meant to ship: `0dc6524` feat(claim-bar): show Pro offer signed out; auto-upgrade after sign-in, and `cff906f` fix(landing): fire checkout.view-offer only when Pro card is 50% visible. Both are in HEAD.
 
-- Built sha: `0dc6524` (HEAD `0dc65240da8504da77c20142fef9c1b4c91d48bf`; the main checkout `/home/bilko/Projects/git-viewer` was at the same commit, so the host golden/a11y gates would have built from the same tree)
+- First-attempt sha (not published): `0dc6524` (HEAD `0dc65240da8504da77c20142fef9c1b4c91d48bf`; the main checkout `/home/bilko/Projects/git-viewer` was at the same commit, so the host golden/a11y gates would have built from the same tree)
 - Previous live sha: unknown. `curl -b bilko_internal=1 https://bilko.run/projects/git-viewer/manifest.json` at 7:48:33 AM PST was denied by the sandbox network allowlist (`deny network-outbound bilko.run:443`). The last recorded live sha is `00aae8b` (docs/publish/card-clip-publish.md, 2026-11-15).
 
 ## Identity check (ac-1)
@@ -88,5 +88,15 @@ The scheduled run could not reach bilko.run, so the architect published from the
 - Screenshots: /tmp/gvcheck/1-landing-pricing.png, /tmp/gvcheck/2-portfolio-offer.png, /tmp/gvcheck/3-signin.png
 
 Rollback: republish b66859c's tree.
+
+### Host-side event evidence (bilko-host sessions_report, includeMine/includeBots)
+
+The live checks' telemetry, read back from bilko-host's own session timelines. These are the durable evidence; the /tmp screenshots are not kept.
+
+- Session `3a7d3490-aa6d-4222-8030-95ef0270afe1` (first check run): checkout.view-offer source landing, then build-portfolio.start source landing, then portfolio-load.success, checkout.view-offer source claim-bar, build-portfolio.success source landing, and checkout.click-buy source claim-bar. The last comes with the click track `subscribe-upgrade` labelled "Pro — 12 projects, $5/yr".
+- Session `a9d474c9-8cb6-4867-963b-fecce0240f3c` (beacon run): checkout.view-offer source landing, build-portfolio.start source landing, checkout.view-offer source claim-bar, build-portfolio.success source landing.
+- The host flagged both sessions as bot (webdriver), and the default mine/bot filters keep them out of visitor counts.
+
+Process note: the commits were rebased (0dc6524→8b14856, cff906f→843f371) rather than merged, to rewrite the committer email before the first push. publish_static_project was called from the Epic session rather than a nested `claude -p`, because scheduled jobs cannot reach bilko.run or the MCP. Every gate ran and none was bypassed.
 
 pro offer confirmed live
