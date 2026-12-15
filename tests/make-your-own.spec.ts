@@ -12,21 +12,38 @@ async function expectOneLink(page: Page) {
   await expect(link).toHaveAttribute('href', HREF);
 }
 
-const TABS: Array<{ path: string; heading: string }> = [
-  { path: '/', heading: 'Highlights' },
-  { path: '/#/projects', heading: 'Projects' },
-  { path: '/#/activity', heading: 'Activity' },
-  { path: '/#/writing', heading: 'Writing' },
+const highlights = (page: Page) => page.getByRole('heading', { level: 2, name: 'Highlights', exact: true });
+
+const TABS: Array<{ path: string; present: (page: Page) => Promise<void>; absentOverview: boolean }> = [
+  { path: '/', present: (page) => expect(highlights(page)).toBeVisible(), absentOverview: false },
+  { path: '/#/projects', present: (page) => expect(page.locator('.proj-mag').first()).toBeVisible(), absentOverview: true },
+  {
+    path: '/#/activity',
+    present: (page) => expect(page.getByRole('heading', { level: 2, name: 'Honors', exact: true })).toBeVisible(),
+    absentOverview: true,
+  },
+  {
+    path: '/#/writing',
+    present: (page) => expect(page.getByRole('heading', { level: 2, name: 'Writing', exact: true })).toBeVisible(),
+    absentOverview: true,
+  },
 ];
 
 test.describe('make your own portfolio link', () => {
-  for (const { path, heading } of TABS) {
+  for (const { path, present, absentOverview } of TABS) {
     test(`shows exactly once on ${path}`, async ({ page }) => {
       await page.goto(path);
-      await expect(page.getByRole('heading', { level: 2, name: heading, exact: true }).first()).toBeVisible();
+      await present(page);
+      if (absentOverview) await expect(highlights(page)).toHaveCount(0);
       await expectOneLink(page);
     });
   }
+
+  test('is absent from the owner print view', async ({ page }) => {
+    await page.goto('/?print=1');
+    await expect(page.locator('.print-shell')).toBeVisible();
+    await expect(page.getByRole('link', { name: NAME })).toHaveCount(0);
+  });
 
   test('shows exactly once on project detail', async ({ page }) => {
     await page.goto('/#/projects');
