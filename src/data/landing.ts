@@ -2,6 +2,9 @@ import { LOGIN_RE } from './tenant.js';
 
 const NON_LANDING_HOSTS = new Set(['stanislavbg.github.io', 'localhost', '127.0.0.1']);
 
+export const MAKE_YOUR_OWN_HREF =
+  'https://bilko.run/projects/git-viewer/?utm_source=gitviewer&utm_medium=portfolio&utm_campaign=make-your-own';
+
 export const exampleLogins: readonly string[] = ['BilkoBibitkov', 'torvalds', 'gaearon'];
 
 export interface CommunityPortfolio {

@@ -9,6 +9,7 @@ import {
   portfolioHref,
   formatBuiltOn,
   observeOnce,
+  MAKE_YOUR_OWN_HREF,
 } from './landing.js';
 import { LOGIN_RE } from './tenant.js';
 import { resolvePersona } from './persona.js';
@@ -166,4 +167,17 @@ test('observeOnce fires immediately with no IntersectionObserver', () => {
   } finally {
     if (saved !== undefined) g.IntersectionObserver = saved;
   }
+});
+
+test('MAKE_YOUR_OWN_HREF points at the bilko.run start page with UTM tags', () => {
+  assert.equal(
+    MAKE_YOUR_OWN_HREF,
+    'https://bilko.run/projects/git-viewer/?utm_source=gitviewer&utm_medium=portfolio&utm_campaign=make-your-own',
+  );
+  const url = new URL(MAKE_YOUR_OWN_HREF);
+  assert.equal(url.searchParams.get('utm_source'), 'gitviewer');
+  assert.equal(url.searchParams.get('utm_medium'), 'portfolio');
+  assert.equal(url.searchParams.get('utm_campaign'), 'make-your-own');
+  assert.equal(url.searchParams.has('u'), false);
+  assert.equal(isLandingMode('bilko.run', url.search), true);
 });

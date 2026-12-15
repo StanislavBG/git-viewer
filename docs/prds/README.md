@@ -22,6 +22,7 @@ rahuldkjain/github-profile-readme-generator, GitHub native achievements).
 | 13  | bilko.run observability tagging: data-track, screen views, flows | — | implemented |
 | 14  | Usage report script (pnpm usage) | — | implemented |
 | 15  | Community showcase on the landing page | — | implemented (not yet published) |
+| 16  | "Make your own portfolio" link on every portfolio page | — | Done |
 
 All v3.0 + v3.1 PRDs landed.
 

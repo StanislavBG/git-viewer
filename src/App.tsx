@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Landing } from './components/Landing';
-import { isLandingMode } from './data/landing';
+import { isLandingMode, MAKE_YOUR_OWN_HREF } from './data/landing';
 import { isEmptyActivity } from './data/tenant';
 import { GitDataProvider, useGitData, useGitDataState, useTenant } from './data/loader';
 import { markBuildPending, takeBuildPending, trackFlow, trackScreen } from './data/telemetry';
@@ -235,6 +235,14 @@ function Shell() {
       <ClaimBar />
       <Topbar tab={tab} setTab={setTab} onHome={onHome} />
       {tabBody}
+      <div
+        className="make-your-own"
+        style={{ margin: '40px 0 24px', textAlign: 'center', fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-4)' }}
+      >
+        <a href={MAKE_YOUR_OWN_HREF} data-track="make-your-own" style={{ color: 'var(--ink-3)', textDecoration: 'underline dotted' }}>
+          Make your own portfolio
+        </a>
+      </div>
 
       <TweaksPanel title="Tweaks">
         <TweakSection title="Heatmap">
